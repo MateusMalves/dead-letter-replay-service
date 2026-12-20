@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dlq
+          POSTGRES_PASSWORD: dlq-ci-only
+          POSTGRES_DB: dlq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dlq -d dlq_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://dlq:dlq-ci-only@localhost:5432/dlq_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check app tests scripts migrations
+      - run: alembic upgrade head
+      - run: pytest -q
